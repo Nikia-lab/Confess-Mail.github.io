@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Confess — A Confession Page</title>
+  <style>
+    :root{
+      --bg:#000000; --card:#0b1220; --accent:#d8d8c6; --muted:#08f000; --popup:#ffc1ef;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    html,body{height:100%;}
+    body{
+      margin:0; background: radial-gradient(1200px 600px at 10% 10%, rgba(255,107,129,0.06), transparent),
+               radial-gradient(900px 400px at 90% 90%, rgba(94,240,255,0.03), transparent),
+               var(--bg); color:#e6eef6; -webkit-font-smoothing:antialiased; display:flex; align-items:center; justify-content:center;
+      padding:32px;
+    }
+    .wrap{width:100%; max-width:920px; display:grid; grid-template-columns:1fr 420px; gap:28px; align-items:center}
+    .hero{padding:28px; border-radius:18px; background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent); box-shadow: 0 10px 30px rgba(2,6,23,0.6); backdrop-filter: blur(6px);}
+    h1{margin:0 0 8px 0; font-size:28px; letter-spacing:-0.02em}
+    p.lead{margin:0 0 18px 0; color:var(--muted)}
+
+    form.card{display:flex; flex-direction:column; gap:12px; background:var(--card); padding:18px; border-radius:12px; box-shadow: 0 6px 18px rgba(2,6,23,0.6)}
+    label{font-size:13px; color:var(--muted); display:flex; flex-direction:column; gap:8px}
+    input[type="text"], textarea{background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:inherit; padding:12px 14px; border-radius:10px; outline:none}
+    textarea{min-height:120px; resize:vertical}
+    .row{display:flex; gap:10px}
+    .left{flex:1}
+    .controls{display:flex; gap:8px; align-items:center}
+    button{background:linear-gradient(90deg,var(--accent), #000000); border: none; padding:10px 14px; border-radius:10px; cursor:pointer; font-weight:600; color:white;}
+    button.ghost{background:transparent; border:1px solid rgba(255,255,255,0.1); color:var(--muted)}
+    .small{font-size:13px; padding:8px 10px}
+
+    .preview{padding:18px; border-radius:12px; background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent); min-height:220px; display:flex; align-items:center; justify-content:center; position:relative}
+    .message-card{max-width:100%; text-align:center}
+    .bubble{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent); border-radius:14px; padding:18px; box-shadow: 0 8px 20px rgba(0,0,0,0.6)}
+    .from{margin-top:12px; color:var(--muted); font-size:13px}
+
+    .share{display:flex; gap:8px; margin-top:10px}
+    input.share-url{flex:1; background:transparent; border:1px dashed rgba(255,255,255,0.04); padding:10px; border-radius:8px; color:var(--muted)}
+
+    footer{grid-column:1/-1; margin-top:8px; color:var(--muted); font-size:13px}
+
+    /* reveal modal improved */
+    .modal{position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:50; visibility:hidden; opacity:0; transition:all .25s; background:rgba(0,0,0,0.6)}
+    .modal.show{visibility:visible; opacity:1}
+    .modal-card{width:clamp(320px, 70vw, 680px); background:var(--popup); padding:24px; border-radius:16px; box-shadow: 0 20px 60px rgba(0,0,0,0.7); text-align:center; color:#222;}
+
+    .close-x{position:absolute; right:12px; top:12px; background:transparent; border:none; color:#444; font-weight:700; font-size:20px; cursor:pointer}
+
+    @media (max-width:880px){
+      .wrap{grid-template-columns:1fr;}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <h1>Confess — Give a letter to your loved one.</h1>
+      <p class="lead">Write a short confession and either deliver it as a surprise or create a shareable link. Keep it cute, honest, and kind.</p>
+
+      <form id="confessForm" class="card" onsubmit="return false;">
+        <label>What's your name? <input id="name" type="text" placeholder="Your name (optional)" maxlength="60"></label>
+        <label>Message <textarea id="message" placeholder="Write a sweet confession..." maxlength="700"></textarea></label>
+        <div class="row">
+          <label class="left"><input id="anonymous" type="checkbox"> Send anonymously</label>
+          <div class="controls">
+            <button id="sendBtn" type="button">Send surprise</button>
+            <button id="linkBtn" class="ghost small" type="button">Create share link</button>
+          </div>
+        </div>
+        <div id="status" style="color:var(--muted); font-size:13px"></div>
+      </form>
+    </div>
+
+    <div>
+      <div class="preview">
+        <div class="message-card" id="previewCard">
+          <div class="bubble" id="previewBubble">
+            <strong id="previewMessage">No confession yet — write something sweet ✨</strong>
+            <div class="from" id="previewFrom">— waiting...</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px; display:flex; gap:8px; align-items:center">
+        <input id="shareURL" class="share-url" readonly placeholder="Your share link will appear here">
+        <button id="copyBtn" class="ghost small">Copy</button>
+      </div>
+    </div>
+
+    <footer>Tip: You can paste the generated link anywhere — the recipient will see the confession immediately with a sweet pop‑up and sound ✨</footer>
+  </div>
+
+  <!-- modal for reveal -->
+  <div id="modal" class="modal" aria-hidden="true">
+    <div class="modal-card">
+      <button class="close-x" id="closeModal">✕</button>
+      <h2 id="modalTitle">Someone confessed to you 💌</h2>
+      <p id="modalText" style="font-size:16px; margin:14px 0 10px 0"></p>
+      <div id="modalFrom" style="color:#444; font-size:13px"></div>
+      <div style="margin-top:18px"><button id="okBtn">Thanks ♥</button></div>
+      <audio id="popupSound" src="https://www.tiktok.com/@wenonugget/video/7566349403632487683?is_from_webapp=1&sender_device=pc"></audio>
+    </div>
+  </div>
+
+  <canvas id="confettiCanvas" style="position:fixed; inset:0; pointer-events:none; z-index:60; display:none"></canvas>
+
+  <script>
+    const el = id => document.getElementById(id);
+    const previewMessage = el('previewMessage');
+    const previewFrom = el('previewFrom');
+    const nameInput = el('name');
+    const msgInput = el('message');
+    const anonInput = el('anonymous');
+    const shareURL = el('shareURL');
+    const status = el('status');
+
+    function updatePreview(){
+      const text = msgInput.value.trim();
+      previewMessage.textContent = text || 'No confession yet — write something sweet ✨';
+      const from = anonInput.checked ? 'Someone special (anonymous)' : (nameInput.value.trim() || 'Someone special');
+      previewFrom.textContent = '— ' + from;
+    }
+    msgInput.addEventListener('input', updatePreview);
+    nameInput.addEventListener('input', updatePreview);
+    anonInput.addEventListener('change', updatePreview);
+
+    function makeLink(data){
+      const json = JSON.stringify(data);
+      const encoded = encodeURIComponent(btoa(unescape(encodeURIComponent(json))));
+      return location.origin + location.pathname + '#confess=' + encoded;
+    }
+
+    function parseHash(){
+      const hash = location.hash || '';
+      if(!hash.startsWith('#confess=')) return null;
+      try{
+        const encoded = hash.replace('#confess=','');
+        const json = decodeURIComponent(escape(atob(decodeURIComponent(encoded))));
+        return JSON.parse(json);
+      }catch(e){ return null }
+    }
+
+    const modal = el('modal');
+    const modalText = el('modalText');
+    const modalFrom = el('modalFrom');
+    const popupSound = el('popupSound');
+
+    el('closeModal').addEventListener('click', closeModal);
+    el('okBtn').addEventListener('click', closeModal);
+
+    function showModal(data){
+      modalText.textContent = data.message;
+      modalFrom.textContent = data.anonymous ? '— Someone (anonymous)' : ('— ' + (data.name || 'Someone'));
+      modal.classList.add('show');
+      popupSound.currentTime = 0;
+      popupSound.play();
+      el('confettiCanvas').style.display='block';
+      startConfetti();
+    }
+
+    function closeModal(){
+      modal.classList.remove('show');
+      stopConfetti();
+      el('confettiCanvas').style.display='none';
+    }
+
+    el('sendBtn').addEventListener('click', ()=>{
+      const message = msgInput.value.trim();
+      if(!message){ status.textContent='Write a message first.'; return; }
+      const data = { name: nameInput.value.trim(), message, anonymous: anonInput.checked };
+      showModal(data);
+      status.textContent='Surprise delivered locally — to share, create a link.';
+    });
+
+    el('linkBtn').addEventListener('click', ()=>{
+      const message = msgInput.value.trim();
+      if(!message){ status.textContent='Write a message first.'; return; }
+      const data = { name: nameInput.value.trim(), message, anonymous: anonInput.checked };
+      const link = makeLink(data);
+      shareURL.value = link;
+      status.textContent='Share link created. Copy and send it to the person you want.';
+    });
+
+    el('copyBtn').addEventListener('click', async ()=>{
+      if(!shareURL.value){ status.textContent='No link to copy — create one first.'; return; }
+      try{ await navigator.clipboard.writeText(shareURL.value); status.textContent='Link copied to clipboard!'; }catch(e){ status.textContent='Couldn\'t copy automatically — select and copy.'; }
+    });
+
+    window.addEventListener('load', ()=>{
+      updatePreview();
+      const data = parseHash();
+      if(data){ setTimeout(()=> showModal(data), 420); }
+    });
+
+    // Confetti animation
+    let confettiTimer = null;
+    const C = el('confettiCanvas');
+    const ctx = C.getContext('2d');
+    let pieces = [];
+    function resizeCanvas(){ C.width = window.innerWidth; C.height = window.innerHeight; }
+    window.addEventListener('resize', resizeCanvas); resizeCanvas();
+
+    function startConfetti(){
+      pieces = [];
+      for(let i=0;i<80;i++){
+        pieces.push({x: Math.random()*C.width, y: -Math.random()*C.height, vx:(Math.random()-0.5)*6, vy: 2+Math.random()*5, size: 6+Math.random()*8, rot: Math.random()*360, vr: (Math.random()-0.5)*10});
+      }
+      if(confettiTimer) cancelAnimationFrame(confettiTimer);
+      (function frame(){
+        ctx.clearRect(0,0,C.width,C.height);
+        for(const p of pieces){
+          p.x += p.vx; p.y += p.vy; p.vy += 0.02; p.rot += p.vr;
+          ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot*Math.PI/180);
+          ctx.fillStyle = `hsl(${(p.x/p.size)%360} 70% 60%)`;
+          ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size*0.6);
+          ctx.restore();
+        }
+        pieces = pieces.filter(p=>p.y < C.height+50);
+        if(pieces.length>0) confettiTimer = requestAnimationFrame(frame); else stopConfetti();
+      })();
+    }
+    function stopConfetti(){ if(confettiTimer){ cancelAnimationFrame(confettiTimer); confettiTimer=null; ctx.clearRect(0,0,C.width,C.height); } }
+  </script>
+</body>
+</html>
